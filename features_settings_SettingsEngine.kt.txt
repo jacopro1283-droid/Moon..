@@ -1,0 +1,66 @@
+package com.cometos.launcher.features.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.cometos.launcher.features.performance.PerformanceProfile
+import com.cometos.launcher.ui.theme.glass.GlassMaterialVariant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.cometosDataStore by preferencesDataStore(name = "cometos_os_v2_settings")
+
+data class CometosSettingsState(
+    val introCompleted: Boolean = false,
+    val gridColumns: Int = 4,
+    val glassVariant: GlassMaterialVariant = GlassMaterialVariant.ADAPTIVE,
+    val performanceProfile: PerformanceProfile = PerformanceProfile.BALANCED,
+    val reduceMotion: Boolean = false
+)
+
+class SettingsEngine(private val context: Context) {
+    private object Keys {
+        val INTRO_COMPLETED = booleanPreferencesKey("intro_completed")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val GLASS_VARIANT = stringPreferencesKey("glass_variant")
+        val PERFORMANCE_PROFILE = stringPreferencesKey("performance_profile")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    }
+
+    val settingsFlow: Flow<CometosSettingsState> = context.cometosDataStore.data.map { prefs ->
+        CometosSettingsState(
+            introCompleted = prefs[Keys.INTRO_COMPLETED] ?: false,
+            gridColumns = prefs[Keys.GRID_COLUMNS] ?: 4,
+            glassVariant = runCatching {
+                GlassMaterialVariant.valueOf(prefs[Keys.GLASS_VARIANT] ?: GlassMaterialVariant.ADAPTIVE.name)
+            }.getOrDefault(GlassMaterialVariant.ADAPTIVE),
+            performanceProfile = runCatching {
+                PerformanceProfile.valueOf(prefs[Keys.PERFORMANCE_PROFILE] ?: PerformanceProfile.BALANCED.name)
+            }.getOrDefault(PerformanceProfile.BALANCED),
+            reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false
+        )
+    }
+
+    suspend fun setIntroCompleted(completed: Boolean) {
+        context.cometosDataStore.edit { it[Keys.INTRO_COMPLETED] = completed }
+    }
+
+    suspend fun setGridColumns(columns: Int) {
+        context.cometosDataStore.edit { it[Keys.GRID_COLUMNS] = columns.coerceIn(3, 6) }
+    }
+
+    suspend fun setGlassVariant(variant: GlassMaterialVariant) {
+        context.cometosDataStore.edit { it[Keys.GLASS_VARIANT] = variant.name }
+    }
+
+    suspend fun setPerformanceProfile(profile: PerformanceProfile) {
+        context.cometosDataStore.edit { it[Keys.PERFORMANCE_PROFILE] = profile.name }
+    }
+
+    suspend fun setReduceMotion(reduce: Boolean) {
+        context.cometosDataStore.edit { it[Keys.REDUCE_MOTION] = reduce }
+    }
+}

@@ -1,0 +1,47 @@
+package com.cometos.launcher
+
+import com.cometos.launcher.core.bus.CometosEvent
+import com.cometos.launcher.core.bus.CometosEventBus
+import com.cometos.launcher.features.ai.CometosAIEngine
+import com.cometos.launcher.features.island.DynamicIslandEngine
+import com.cometos.launcher.features.island.IslandActivity
+import com.cometos.launcher.features.island.IslandState
+import com.cometos.launcher.ui.intro.CometosIntroAnimationEngine
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CometosCoreUnitTest {
+
+    @Test
+    fun `intro engine contains initial screen plus 9 scenes`() {
+        val engine = CometosIntroAnimationEngine()
+        assertEquals(10, engine.scenes.size)
+        assertEquals("DESLIZA HACIA ARRIBA", engine.scenes.first().subtitle)
+    }
+
+    @Test
+    fun `dynamic island prioritizes highest priority activity`() {
+        val island = DynamicIslandEngine()
+        island.submitActivity(IslandActivity("low", "Low", "Sub", 1))
+        island.submitActivity(IslandActivity("high", "High", "Sub", 10))
+        assertEquals("high", island.activities.value.first().id)
+        assertEquals(IslandState.COMPACT, island.state.value)
+    }
+
+    @Test
+    fun `ai engine does not claim connected provider when unconfigured`() = runTest {
+        val ai = CometosAIEngine()
+        assertFalse(ai.isProviderConnected)
+        ai.submitPrompt("Hola")
+        assertTrue(ai.lastMessage.value?.contains("no configurado", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `event bus emits events without blocking`() {
+        val bus = CometosEventBus()
+        assertTrue(bus.publish(CometosEvent.ControlCenterOpened))
+    }
+}

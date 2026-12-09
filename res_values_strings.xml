@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">COMETOS OS V2</string>
+    <string name="notification_listener_label">COMETOS Notification &amp; Dynamic Island Bridge</string>
+</resources>

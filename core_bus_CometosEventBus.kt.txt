@@ -1,0 +1,28 @@
+package com.cometos.launcher.core.bus
+
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+
+sealed interface CometosEvent {
+    data class ThemeChanged(val isDark: Boolean, val materialName: String) : CometosEvent
+    data object WallpaperChanged : CometosEvent
+    data class PerformanceProfileChanged(val profileName: String) : CometosEvent
+    data class IslandActivityStarted(val id: String, val title: String, val priority: Int) : CometosEvent
+    data class IslandActivityEnded(val id: String) : CometosEvent
+    data class NotificationReceived(val key: String, val packageName: String, val title: String) : CometosEvent
+    data object ControlCenterOpened : CometosEvent
+    data object ControlCenterClosed : CometosEvent
+    data class AssistantStateChanged(val state: String) : CometosEvent
+    data class SettingsUpdated(val key: String, val value: String) : CometosEvent
+    data class ApplicationInstalled(val packageName: String) : CometosEvent
+    data class ApplicationRemoved(val packageName: String) : CometosEvent
+    data object DeviceConfigurationChanged : CometosEvent
+}
+
+class CometosEventBus {
+    private val _events = MutableSharedFlow<CometosEvent>(extraBufferCapacity = 64)
+    val events: SharedFlow<CometosEvent> = _events.asSharedFlow()
+
+    fun publish(event: CometosEvent): Boolean = _events.tryEmit(event)
+}

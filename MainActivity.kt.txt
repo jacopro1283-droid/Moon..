@@ -1,0 +1,288 @@
+package com.cometos.launcher
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.cometos.launcher.core.CometosSystemCore
+import com.cometos.launcher.features.controlcenter.ControlCenterEngine
+import com.cometos.launcher.features.island.DynamicIslandEngine
+import com.cometos.launcher.features.island.IslandActivity
+import com.cometos.launcher.features.performance.CometosPerformanceEngine
+import com.cometos.launcher.features.settings.CometosSettingsState
+import com.cometos.launcher.features.settings.SettingsEngine
+import com.cometos.launcher.ui.intro.CometosIntroScreen
+import com.cometos.launcher.ui.theme.glass.GlassMaterialRegistry
+import com.cometos.launcher.ui.theme.glass.GlassMaterialVariant
+import com.cometos.launcher.ui.theme.glass.liquidGlassSurface
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val systemCore = CometosSystemCore(this)
+        val settingsEngine = SettingsEngine(this)
+        val performanceEngine = CometosPerformanceEngine(this)
+        val islandEngine = DynamicIslandEngine().apply {
+            submitActivity(IslandActivity("launcher_ready", "COMETOS OS V2", "Launcher activo", 1))
+        }
+        val controlCenterEngine = ControlCenterEngine()
+
+        setContent {
+            MaterialTheme {
+                val settings by settingsEngine.settingsFlow.collectAsState(initial = CometosSettingsState())
+                val scope = rememberCoroutineScope()
+                val reduceEffects = settings.reduceMotion || performanceEngine.shouldReduceEffects(settings.performanceProfile)
+
+                if (!settings.introCompleted) {
+                    CometosIntroScreen(
+                        reduceMotion = reduceEffects,
+                        onEnterCometos = {
+                            scope.launch { settingsEngine.setIntroCompleted(true) }
+                        }
+                    )
+                } else {
+                    CometosLauncherWorkspace(
+                        systemCore = systemCore,
+                        settings = settings,
+                        settingsEngine = settingsEngine,
+                        islandEngine = islandEngine,
+                        controlCenterEngine = controlCenterEngine,
+                        performanceEngine = performanceEngine,
+                        reduceEffects = reduceEffects
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class WorkspaceTab {
+    HOME, CONTROL_CENTER, SETTINGS_STUDIO
+}
+
+@Composable
+private fun CometosLauncherWorkspace(
+    systemCore: CometosSystemCore,
+    settings: CometosSettingsState,
+    settingsEngine: SettingsEngine,
+    islandEngine: DynamicIslandEngine,
+    controlCenterEngine: ControlCenterEngine,
+    performanceEngine: CometosPerformanceEngine,
+    reduceEffects: Boolean
+) {
+    var activeTab by remember { mutableStateOf(WorkspaceTab.HOME) }
+    var searchQuery by remember { mutableStateOf("") }
+    val apps = remember { systemCore.systemBridge.loadLaunchableApps() }
+    val islandActivities by islandEngine.activities.collectAsState()
+    val tiles by controlCenterEngine.tiles.collectAsState()
+    val glassSpec = GlassMaterialRegistry.getSpec(settings.glassVariant)
+    val scope = rememberCoroutineScope()
+
+    val filteredApps = remember(apps, searchQuery) {
+        if (searchQuery.isBlank()) apps
+        else apps.filter { it.label.contains(searchQuery, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF040812).copy(alpha = 0.72f))
+            .statusBarsPadding()
+            .padding(16.dp)
+    ) {
+        // Dynamic Island Capsule
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .liquidGlassSurface(
+                    spec = GlassMaterialRegistry.getSpec(GlassMaterialVariant.DARK),
+                    reduceEffects = reduceEffects
+                )
+                .clickable { islandEngine.toggleExpand() }
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
+            val topActivity = islandActivities.firstOrNull()
+            Text(
+                text = topActivity?.let { "${it.title} • ${it.subtitle}" } ?: "COMETOS Dynamic Island",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Navigation bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = activeTab == WorkspaceTab.HOME,
+                onClick = { activeTab = WorkspaceTab.HOME },
+                label = { Text("Home / Apps") }
+            )
+            FilterChip(
+                selected = activeTab == WorkspaceTab.CONTROL_CENTER,
+                onClick = { activeTab = WorkspaceTab.CONTROL_CENTER },
+                label = { Text("Control Center") }
+            )
+            FilterChip(
+                selected = activeTab == WorkspaceTab.SETTINGS_STUDIO,
+                onClick = { activeTab = WorkspaceTab.SETTINGS_STUDIO },
+                label = { Text("Settings Studio") }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        when (activeTab) {
+            WorkspaceTab.HOME -> {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Spotlight: buscar aplicaciones...") }
+                )
+                Spacer(Modifier.height(12.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(settings.gridColumns),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(filteredApps, key = { it.packageName }) { app ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .liquidGlassSurface(spec = glassSpec, reduceEffects = reduceEffects)
+                                .clickable { systemCore.systemBridge.launchApp(app.packageName) }
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = app.label.take(2).uppercase(),
+                                color = Color(0xFF7DD3FC),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = app.label,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+
+            WorkspaceTab.CONTROL_CENTER -> {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(tiles, key = { it.id }) { tile ->
+                        Box(
+                            modifier = Modifier
+                                .liquidGlassSurface(spec = glassSpec, reduceEffects = reduceEffects)
+                                .clickable {
+                                    tile.systemPanelAction?.let { systemCore.systemBridge.openSystemPanel(it) }
+                                }
+                                .padding(20.dp)
+                        ) {
+                            Text(
+                                text = tile.label,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            WorkspaceTab.SETTINGS_STUDIO -> {
+                val metrics = remember { performanceEngine.sampleRealMetrics() }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(spec = glassSpec, reduceEffects = reduceEffects)
+                        .padding(16.dp)
+                ) {
+                    Text("Settings Studio", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Memoria Heap: ${metrics.usedHeapMb}MB / ${metrics.maxHeapMb}MB | Batería: ${metrics.batteryPercent}%",
+                        color = Color(0xFFCBD5E1),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Reducir movimiento", color = Color.White)
+                        Switch(
+                            checked = settings.reduceMotion,
+                            onCheckedChange = { scope.launch { settingsEngine.setReduceMotion(it) } }
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            systemCore.appContext.startActivity(systemCore.permissionManager.createDefaultHomeIntent())
+                        }
+                    ) {
+                        Text("Establecer como Launcher predeterminado")
+                    }
+                    TextButton(
+                        onClick = { scope.launch { settingsEngine.setIntroCompleted(false) } }
+                    ) {
+                        Text("Volver a reproducir introducción cinematográfica", color = Color(0xFF7DD3FC))
+                    }
+                }
+            }
+        }
+    }
+}

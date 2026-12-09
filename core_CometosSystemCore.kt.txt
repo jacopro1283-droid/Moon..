@@ -1,0 +1,15 @@
+package com.cometos.launcher.core
+
+import android.content.Context
+import com.cometos.launcher.core.bridge.AndroidSystemBridge
+import com.cometos.launcher.core.bus.CometosEventBus
+import com.cometos.launcher.core.error.UnifiedErrorHandler
+import com.cometos.launcher.core.permissions.PermissionManager
+
+class CometosSystemCore(context: Context) {
+    val appContext: Context = context.applicationContext
+    val eventBus = CometosEventBus()
+    val errorHandler = UnifiedErrorHandler()
+    val systemBridge = AndroidSystemBridge(appContext)
+    val permissionManager = PermissionManager(appContext)
+}

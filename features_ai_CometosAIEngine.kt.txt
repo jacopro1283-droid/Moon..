@@ -1,0 +1,57 @@
+package com.cometos.launcher.features.ai
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class AIState {
+    IDLE, LISTENING, PROCESSING, THINKING, SPEAKING, SUCCESS, ERROR, PAUSED
+}
+
+interface AIProvider {
+    val name: String
+    val isConfigured: Boolean
+    suspend fun generateReply(prompt: String): Result<String>
+}
+
+class UnconfiguredAIProvider : AIProvider {
+    override val name: String = "Sin proveedor configurado"
+    override val isConfigured: Boolean = false
+    override suspend fun generateReply(prompt: String): Result<String> =
+        Result.failure(IllegalStateException("No hay un proveedor de IA configurado en Settings Studio > AI Studio."))
+}
+
+class CometosAIEngine(
+    private var provider: AIProvider = UnconfiguredAIProvider()
+) {
+    private val _state = MutableStateFlow(AIState.IDLE)
+    val state: StateFlow<AIState> = _state.asStateFlow()
+
+    private val _lastMessage = MutableStateFlow<String?>(null)
+    val lastMessage: StateFlow<String?> = _lastMessage.asStateFlow()
+
+    val isProviderConnected: Boolean
+        get() = provider.isConfigured
+
+    fun setProvider(newProvider: AIProvider) {
+        provider = newProvider
+    }
+
+    suspend fun submitPrompt(prompt: String) {
+        if (!provider.isConfigured) {
+            _state.value = AIState.ERROR
+            _lastMessage.value = "Proveedor de IA no configurado. Configúralo en AI Studio."
+            return
+        }
+        _state.value = AIState.THINKING
+        provider.generateReply(prompt)
+            .onSuccess {
+                _lastMessage.value = it
+                _state.value = AIState.SUCCESS
+            }
+            .onFailure {
+                _lastMessage.value = it.message ?: "Error al consultar el proveedor"
+                _state.value = AIState.ERROR
+            }
+    }
+}

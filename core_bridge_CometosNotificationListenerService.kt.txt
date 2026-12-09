@@ -1,0 +1,14 @@
+package com.cometos.launcher.core.bridge
+
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+class CometosNotificationListenerService : NotificationListenerService() {
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        // Solo procesa notificaciones si el usuario habilito explícitamente el servicio en Ajustes
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        // Sincroniza eliminación con NotificationCenterEngine
+    }
+}

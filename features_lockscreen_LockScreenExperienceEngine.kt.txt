@@ -1,0 +1,24 @@
+package com.cometos.launcher.features.lockscreen
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class LockScreenVisualConfig(
+    val showSeconds: Boolean = false,
+    val hideSensitiveContent: Boolean = true,
+    val ambientPreviewEnabled: Boolean = false
+)
+
+/**
+ * Experiencia visual interna de pantalla de bloqueo / ambient dentro de COMETOS.
+ * No sustituye ni intercepta el Keyguard de seguridad de Android.
+ */
+class LockScreenExperienceEngine {
+    private val _config = MutableStateFlow(LockScreenVisualConfig())
+    val config: StateFlow<LockScreenVisualConfig> = _config.asStateFlow()
+
+    fun updateConfig(newConfig: LockScreenVisualConfig) {
+        _config.value = newConfig
+    }
+}

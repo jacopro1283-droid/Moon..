@@ -1,0 +1,315 @@
+package com.cometos.launcher.ui.intro
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+data class IntroScene(
+    val index: Int,
+    val title: String,
+    val subtitle: String,
+    val highlights: List<String> = emptyList()
+)
+
+class CometosIntroAnimationEngine {
+    val scenes: List<IntroScene> = listOf(
+        IntroScene(0, "COMETOS OS V2", "DESLIZA HACIA ARRIBA"),
+        IntroScene(1, "A NEW DIMENSION OF ANDROID", "Una nueva forma de experimentar Android."),
+        IntroScene(2, "WELCOME TO COMETOS OS V2", "Not just a launcher. A completely new experience."),
+        IntroScene(3, "A NEW VISUAL IDENTITY", "Una experiencia visual inspirada en Liquid Glass, con transparencias, reflejos, profundidad y una estética renovada."),
+        IntroScene(4, "MORE THAN A HOME SCREEN", "Mucho más que una pantalla de inicio. Un ecosistema de herramientas, experiencias y posibilidades."),
+        IntroScene(
+            5,
+            "ECOSYSTEM",
+            "Componentes integrados en un mismo núcleo visual.",
+            listOf(
+                "Dynamic Island", "Liquid Glass", "Control Center",
+                "Notification Center", "Spotlight", "Widgets",
+                "Theme Studio", "Automation Engine", "Multi-Device Ecosystem"
+            )
+        ),
+        IntroScene(6, "INTELLIGENCE REIMAGINED", "Una nueva forma de interactuar con tu dispositivo mediante inteligencia, conversación y herramientas integradas."),
+        IntroScene(
+            7,
+            "YOUR DEVICE. YOUR EXPERIENCE.",
+            "Personalizá cada detalle y construí una experiencia que refleje tu propio estilo.",
+            listOf("Customize", "Create", "Explore", "Experience")
+        ),
+        IntroScene(8, "BUILT WITH AMBITION", "Un proyecto que combina diseño, tecnología, personalización y rendimiento para llevar Android más lejos."),
+        IntroScene(9, "COMETOS OS V2", "DESIGNED TO FEEL DIFFERENT. BUILT TO GO FURTHER.")
+    )
+}
+
+@Composable
+fun CometosIntroScreen(
+    engine: CometosIntroAnimationEngine = remember { CometosIntroAnimationEngine() },
+    reduceMotion: Boolean = false,
+    onEnterCometos: () -> Unit
+) {
+    var currentSceneIndex by remember { mutableIntStateOf(0) }
+    var isPaused by remember { mutableStateOf(false) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var visibleStep by remember { mutableIntStateOf(0) }
+
+    val scene = engine.scenes[currentSceneIndex]
+
+    LaunchedEffect(currentSceneIndex, isPaused) {
+        visibleStep = 0
+        if (currentSceneIndex == 0 || isPaused) return@LaunchedEffect
+        delay(if (reduceMotion) 120L else 420L)
+        visibleStep = 1
+        val itemCount = scene.highlights.size
+        for (i in 1..itemCount) {
+            delay(if (reduceMotion) 150L else 550L)
+            visibleStep = 1 + i
+        }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "core_breathing")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = if (reduceMotion) 1.0f else 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF0A192F), Color(0xFF020408)),
+                    radius = 1200f
+                )
+            )
+            .onKeyEvent { keyEvent ->
+                when (keyEvent.key) {
+                    Key.DirectionUp, Key.DirectionRight, Key.Enter, Key.Spacebar -> {
+                        if (currentSceneIndex < engine.scenes.lastIndex) currentSceneIndex++
+                        true
+                    }
+                    Key.DirectionLeft, Key.DirectionDown -> {
+                        if (currentSceneIndex > 0) currentSceneIndex--
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .pointerInput(currentSceneIndex) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (dragOffsetY < -80f && currentSceneIndex < engine.scenes.lastIndex) {
+                            currentSceneIndex++
+                        } else if (dragOffsetY > 80f && currentSceneIndex > 0) {
+                            currentSceneIndex--
+                        }
+                        dragOffsetY = 0f
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragOffsetY += dragAmount
+                    }
+                )
+            }
+            .clickable {
+                if (currentSceneIndex in 1 until engine.scenes.lastIndex) {
+                    currentSceneIndex++
+                }
+            }
+            .padding(24.dp)
+    ) {
+        // Top discrete controls
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (currentSceneIndex > 0) {
+                TextButton(onClick = { currentSceneIndex = 0 }) {
+                    Text("Reiniciar", color = Color.White.copy(alpha = 0.7f))
+                }
+            } else {
+                Spacer(Modifier.size(1.dp))
+            }
+
+            Row {
+                if (currentSceneIndex > 0 && currentSceneIndex < engine.scenes.lastIndex) {
+                    TextButton(onClick = { isPaused = !isPaused }) {
+                        Text(if (isPaused) "Reanudar" else "Pausar", color = Color.White.copy(alpha = 0.7f))
+                    }
+                }
+                TextButton(onClick = onEnterCometos) {
+                    Text("Saltar", color = Color(0xFF7CC4FA))
+                }
+            }
+        }
+
+        // Center content
+        AnimatedContent(
+            targetState = scene,
+            transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(350)) },
+            modifier = Modifier.align(Alignment.Center),
+            label = "scene_transition"
+        ) { targetScene ->
+            if (targetScene.index == 0) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .size(170.dp)
+                            .semantics { contentDescription = "Núcleo Liquid Glass de COMETOS" }
+                    ) {
+                        val radius = (size.minDimension / 2f) * pulse
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF60A5FA).copy(alpha = 0.45f),
+                                    Color(0xFF38BDF8).copy(alpha = 0.12f),
+                                    Color.Transparent
+                                )
+                            ),
+                            radius = radius * 1.25f
+                        )
+                        drawCircle(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color(0xFFE0F2FE), Color(0xFF0284C7)),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            ),
+                            radius = radius * 0.72f
+                        )
+                    }
+                    Spacer(Modifier.height(36.dp))
+                    Text(
+                        text = "↑",
+                        color = Color(0xFF93C5FD),
+                        fontSize = 22.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = targetScene.subtitle,
+                        color = Color.White.copy(alpha = 0.85f),
+                        letterSpacing = 3.sp,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = targetScene.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    if (visibleStep >= 1) {
+                        Text(
+                            text = targetScene.subtitle,
+                            color = Color(0xFFCBD5E1),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    if (targetScene.highlights.isNotEmpty() && visibleStep >= 2) {
+                        Spacer(Modifier.height(20.dp))
+                        val currentHighlightIndex = (visibleStep - 2).coerceIn(0, targetScene.highlights.lastIndex)
+                        Text(
+                            text = targetScene.highlights[currentHighlightIndex],
+                            color = Color(0xFF7DD3FC),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (targetScene.index == engine.scenes.lastIndex) {
+                        Spacer(Modifier.height(32.dp))
+                        Button(onClick = onEnterCometos) {
+                            Text("ENTER COMETOS")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom navigation bar for scenes 1..8
+        if (currentSceneIndex in 1 until engine.scenes.lastIndex) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = { currentSceneIndex-- }) {
+                    Text("Anterior", color = Color.White.copy(alpha = 0.75f))
+                }
+                Text(
+                    text = "${currentSceneIndex} / ${engine.scenes.lastIndex}",
+                    color = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+                TextButton(onClick = { currentSceneIndex++ }) {
+                    Text("Continuar", color = Color(0xFF7DD3FC))
+                }
+            }
+        }
+    }
+}

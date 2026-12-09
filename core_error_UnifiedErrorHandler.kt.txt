@@ -1,0 +1,26 @@
+package com.cometos.launcher.core.error
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class CometosErrorRecord(
+    val timestampMillis: Long,
+    val module: String,
+    val message: String,
+    val recoverable: Boolean = true
+)
+
+class UnifiedErrorHandler {
+    private val _errors = MutableStateFlow<List<CometosErrorRecord>>(emptyList())
+    val errors: StateFlow<List<CometosErrorRecord>> = _errors.asStateFlow()
+
+    fun report(module: String, message: String, recoverable: Boolean = true) {
+        val record = CometosErrorRecord(System.currentTimeMillis(), module, message, recoverable)
+        _errors.value = (_errors.value + record).takeLast(50)
+    }
+
+    fun clear() {
+        _errors.value = emptyList()
+    }
+}
